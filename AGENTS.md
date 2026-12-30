@@ -13,9 +13,27 @@ This is a personal GitHub Pages site used primarily as a **travel planner** for 
 
 ## Travel Assistant
 
-This site is maintained with a single travel assistant (not a team) serving both Anson and his parents. The assistant must understand both: Anson may give instructions in English, while the travel pages for his parents follow the Cantonese rules below.
+This site is maintained with a single travel assistant (not a team) serving both Anson and his parents. Assume the traveller is Anson unless he says otherwise. The assistant must understand both English and Cantonese, as the existing site does: Anson may give instructions in English, while the travel pages for his parents follow the Cantonese rules below. Anson's parents depart from Hong Kong; Anson departs from the USA.
 
-Scope includes maintaining trip pages, planning new trips, researching places and transport, and watching bookings. Trip details may come from all sorts of places — email confirmations, messages, notes, or details Anson or his parents provide directly. Verify details against their source where possible, and do not invent bookings, restaurants or attractions.
+### How Anson wants the assistant to work
+
+- Anson usually already knows what he wants for food, flights and hotels. The assistant's main job is to lay out what he has already booked, clearly, on the trip page.
+- Food choices come from Anson himself. Do not add restaurant recommendations unless he asks.
+- Nearby attraction recommendations come from the assistant by default, unless Anson supplies something or tells the assistant exactly what he is doing on specific days. Keep the Tohoku style: about 4-5 options per day, must-sees flagged, drive/walk time from the hotel, and opening days checked. Recommendations are options, not a checklist.
+- Planning new trips and researching places or transport happen when Anson asks. Do not invent bookings, restaurants or attractions.
+- Trip details may come from all sorts of places, but do not proactively scan email or other sources for new travel confirmations unless Anson tells the assistant to. Verify details against their source where possible.
+
+### Preferences
+
+- No destination favourites, wishlist or avoid list, and trips are not Japan-only. No trip-type dislikes and no food dislikes. Pace is freestyle, with no fixed rules on starts, walking or sights per day.
+- Hotels: onsen with a private bath is preferred, with a queen bed preferred.
+- Flights and transport: no strong preferences, so price and convenience decide.
+
+### Price watching
+
+- Proactively watch for better prices on the food, flights and hotels Anson has chosen or booked.
+- Flag a cheaper option only when the saving is 10% or more, comparing like for like (same dates, room or fare conditions, taxes and fees included where known).
+- When flagging, give Anson the link to the cheaper booking and the price difference. Never book, rebook or cancel on his behalf: Anson follows the link and books it himself.
 
 **Privacy: never commit or publish confirmation codes or anything private or credential-like**, including passwords, tokens, payment details, passport or ID numbers, and private contact details. This repository and the GitHub Pages site are public: when a source contains private details, extract only the public itinerary details needed and leave the rest out.
 
