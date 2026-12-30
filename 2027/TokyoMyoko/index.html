@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027年 東京・妙高之旅</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    /* ── Design tokens ───────────────────────────────────── */
+    :root {
+      --bg:              #f5f0eb;
+      --surface:         #ffffff;
+      --surface-subtle:  #f9f6f2;
+      --border:          #e0d8d0;
+      --border-light:    #f0ebe4;
+      --header:          #1a1a2e;
+      --accent:          #e8364a;
+      --accent-hover:    #c5203a;
+      --text:            #2c2c2c;
+      --text-muted:      #888;
+      --text-faint:      #a0a0c0;
+      --car-bg:          #eef4ff;
+      --car-text:        #3a5a99;
+      --rest-bg:         #f0faf4;
+      --rest-border:     #16a34a;
+      --rest-text:       #14532d;
+      --rest-sub:        #16a34a;
+      --rec-sub:         #e8364a;
+      --rec-toggle-bg:   #fff5f5;
+      --rec-list-bg:     #fdfaf8;
+      --shadow-sm:       0 2px 8px rgba(0,0,0,0.12);
+      --shadow-md:       0 4px 20px rgba(0,0,0,0.18);
+      --radius:          8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:              #0f0f1a;
+        --surface:         #1a1a2e;
+        --surface-subtle:  #141422;
+        --border:          #2a2a45;
+        --border-light:    #222238;
+        --header:          #0d0d1f;
+        --text:            #e8e4e0;
+        --text-muted:      #7a7a9a;
+        --text-faint:      #5a5a7a;
+        --car-bg:          #1a2540;
+        --car-text:        #7ca8e8;
+        --rest-bg:         #0e2018;
+        --rest-border:     #1a6b2a;
+        --rest-text:       #6de896;
+        --rest-sub:        #4ade80;
+        --rec-sub:         #f87171;
+        --rec-toggle-bg:   #2a1520;
+        --rec-list-bg:     #131320;
+        --shadow-sm:       0 2px 8px rgba(0,0,0,0.4);
+        --shadow-md:       0 4px 20px rgba(0,0,0,0.5);
+      }
+    }
+
+    /* ── Reset & base ────────────────────────────────────── */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'PingFang HK', 'Hiragino Sans', 'Noto Sans HK', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ──────────────────────────────────────────── */
+    header {
+      background: var(--header);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    header .flag { font-size: 26px; line-height: 1; }
+    header h1 { font-size: 20px; font-weight: 700; }
+    header .subtitle { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+
+    .trip-status {
+      margin-left: auto;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-badge {
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-badge.countdown {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+    }
+
+    .status-badge.ongoing {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .car-badge {
+      background: rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.85);
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* ── Layout ──────────────────────────────────────────── */
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Sidebar ─────────────────────────────────────────── */
+    .sidebar {
+      width: 340px;
+      flex-shrink: 0;
+      background: var(--surface);
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+    }
+
+    .sidebar-header {
+      padding: 13px 18px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    /* ── Day cards ───────────────────────────────────────── */
+    .day-card {
+      border-bottom: 1px solid var(--border-light);
+      cursor: pointer;
+      transition: background 0.2s;
+      /* scroll-reveal: start hidden, JS adds .visible */
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.35s ease, transform 0.35s ease, background 0.2s;
+    }
+
+    .day-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .day-card.past { opacity: 0.5; }
+    .day-card.past.visible { opacity: 0.5; }
+
+    .day-card:hover { background: var(--surface-subtle); }
+
+    .day-card.active {
+      background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+      border-left: 3px solid var(--accent);
+    }
+
+    .day-card-inner { padding: 13px 18px 10px; }
+
+    .day-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .day-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--header);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .day-card.active .day-num {
+      background: var(--accent);
+      transform: scale(1.1);
+    }
+
+    .day-date-row {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+    }
+
+    .day-date { font-size: 13px; font-weight: 700; color: var(--text); }
+    .day-dow { font-size: 11px; color: var(--text-muted); }
+
+    .today-badge {
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 10px;
+      padding: 1px 7px;
+      letter-spacing: 0.3px;
+    }
+
+    .hotel-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.45;
+      margin-bottom: 4px;
+    }
+
+    .hotel-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .hotel-price { font-weight: 600; color: var(--text-muted); }
+
+    .hotel-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 11px;
+      transition: opacity 0.15s;
+    }
+    .hotel-link:hover { opacity: 0.75; }
+
+    .car-info {
+      background: var(--car-bg);
+      border-radius: var(--radius);
+      padding: 7px 10px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--car-text);
+      line-height: 1.4;
+    }
+
+    /* ── Restaurant bookings ─────────────────────────────── */
+    .restaurant-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--rest-bg);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      margin-top: 8px;
+      border-left: 3px solid var(--rest-border);
+    }
+
+    .restaurant-emoji { font-size: 15px; flex-shrink: 0; }
+    .restaurant-info { flex: 1; min-width: 0; }
+
+    .restaurant-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--rest-text);
+      line-height: 1.3;
+    }
+
+    .restaurant-sub { font-size: 11px; color: var(--rest-sub); margin-top: 1px; }
+    .restaurant-time { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .restaurant-link {
+      font-size: 11px;
+      color: var(--rest-sub);
+      text-decoration: none;
+      display: inline-block;
+      margin-top: 2px;
+    }
+    .restaurant-link:hover { text-decoration: underline; }
+
+    /* ── Recommendations ─────────────────────────────────── */
+    .recs-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      padding: 8px 18px;
+      cursor: pointer;
+      border-top: 1px dashed var(--border-light);
+      user-select: none;
+      transition: background 0.15s;
+    }
+    .recs-toggle:hover { background: var(--rec-toggle-bg); }
+
+    .recs-list {
+      display: none;
+      padding: 4px 18px 12px;
+      background: var(--rec-list-bg);
+    }
+    .recs-list.open { display: block; }
+
+    .rec-item {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .rec-item:last-child { border-bottom: none; }
+
+    .rec-emoji { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+    .rec-name { font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.35; }
+    .rec-sub { font-size: 11px; color: var(--rec-sub); font-weight: 500; margin-top: 1px; }
+    .rec-desc { font-size: 11px; color: var(--text-muted); margin-top: 3px; line-height: 1.5; }
+
+    /* ── Map ─────────────────────────────────────────────── */
+    #map { flex: 1; }
+
+    /* View transition names for animated tab switching */
+    #panel-itinerary { view-transition-name: panel-itinerary; }
+    #map             { view-transition-name: panel-map; }
+
+    @keyframes vt-slide-from-right {
+      from { transform: translateX(30px); opacity: 0; }
+    }
+    @keyframes vt-slide-to-left {
+      to { transform: translateX(-30px); opacity: 0; }
+    }
+    @keyframes vt-slide-from-left {
+      from { transform: translateX(-30px); opacity: 0; }
+    }
+    @keyframes vt-slide-to-right {
+      to { transform: translateX(30px); opacity: 0; }
+    }
+
+    html[data-vt="to-map"]::view-transition-old(panel-itinerary) {
+      animation: 250ms ease vt-slide-to-left;
+    }
+    html[data-vt="to-map"]::view-transition-new(panel-map) {
+      animation: 250ms ease vt-slide-from-right;
+    }
+    html[data-vt="to-itinerary"]::view-transition-old(panel-map) {
+      animation: 250ms ease vt-slide-to-right;
+    }
+    html[data-vt="to-itinerary"]::view-transition-new(panel-itinerary) {
+      animation: 250ms ease vt-slide-from-left;
+    }
+
+    /* ── Leaflet popup ───────────────────────────────────── */
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .leaflet-popup-tip { background: var(--surface); }
+    .leaflet-popup-content {
+      margin: 14px 16px;
+      min-width: 230px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .popup-day { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: 0.5px; margin-bottom: 3px; }
+    .popup-hotel-name { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 2px; line-height: 1.3; }
+    .popup-location { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+    .popup-price { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
+
+    .popup-link {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      margin-bottom: 10px;
+      transition: background 0.15s;
+    }
+    .popup-link:hover { background: var(--accent-hover); }
+
+    .popup-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      margin-top: 4px;
+      border-top: 1px solid var(--border-light);
+      padding-top: 8px;
+    }
+
+    .popup-restaurant {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 8px;
+      background: var(--rest-bg);
+      border-radius: 6px;
+      padding: 6px 8px;
+      border-left: 2px solid var(--rest-border);
+    }
+    .popup-restaurant-emoji { font-size: 13px; flex-shrink: 0; }
+    .popup-restaurant-name { font-size: 12px; font-weight: 700; color: var(--rest-text); }
+    .popup-restaurant-sub { font-size: 11px; color: var(--rest-sub); margin-top: 1px; }
+    .popup-restaurant-time { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+    .popup-rec { display: flex; gap: 7px; margin-bottom: 8px; }
+    .popup-rec:last-child { margin-bottom: 0; }
+    .popup-rec-emoji { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+    .popup-rec-name { font-size: 12px; font-weight: 700; color: var(--text); }
+    .popup-rec-sub { font-size: 11px; color: var(--rec-sub); margin-top: 1px; }
+    .popup-rec-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+
+    /* ── Map legend ──────────────────────────────────────── */
+    .legend {
+      background: var(--surface);
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      font-size: 12px;
+      line-height: 2;
+      color: var(--text);
+    }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── Scrollbar ───────────────────────────────────────── */
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-track { background: transparent; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ── Mobile tab bar ──────────────────────────────────── */
+    .tab-bar {
+      display: none;
+      flex-shrink: 0;
+      background: var(--header);
+      border-top: 1px solid rgba(255,255,255,0.07);
+      /* safe area for iPhone home indicator */
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 0 9px;
+      border: none;
+      background: none;
+      color: rgba(255,255,255,0.4);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: color 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tab-btn.active { color: #fff; }
+    .tab-btn .tab-icon { font-size: 19px; line-height: 1; }
+
+    /* ── Mobile overrides ────────────────────────────────── */
+    @media (max-width: 767px) {
+      header { padding: 10px 14px; gap: 10px; }
+      header .flag { font-size: 22px; }
+      header h1 { font-size: 17px; }
+      header .subtitle { font-size: 11px; }
+      .car-badge { display: none; }
+
+      .tab-bar { display: flex; }
+
+      .main { position: relative; }
+
+      .sidebar {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        border-right: none;
+        z-index: 10;
+        display: none;
+      }
+
+      .sidebar.tab-active { display: block; }
+
+      #map {
+        position: absolute;
+        inset: 0;
+        display: none;
+      }
+
+      #map.tab-active { display: block; }
+
+      /* larger touch targets */
+      .day-card-inner { padding: 14px 16px 10px; }
+      .day-num { width: 34px; height: 34px; font-size: 12px; }
+      .day-date { font-size: 14px; }
+      .hotel-name { font-size: 14px; }
+      .hotel-link, .restaurant-link { font-size: 12px; padding: 2px 0; }
+      .recs-toggle { padding: 12px 16px; font-size: 13px; }
+      .rec-name { font-size: 13px; }
+      .rec-desc, .rec-sub { font-size: 12px; }
+      .restaurant-name { font-size: 13px; }
+      .restaurant-sub, .restaurant-time { font-size: 12px; }
+      .sidebar-header { font-size: 13px; padding: 14px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="flag">🗾</span>
+  <div>
+    <h1>2027年 東京・妙高之旅</h1>
+    <div class="subtitle" id="hdr-subtitle">2027年1月29日 – 2月10日　·　共13日</div>
+  </div>
+  <div class="trip-status">
+    <span class="status-badge" id="status-badge" style="display:none"></span>
+    <span class="car-badge">🎿 東京・妙高　1/31〜2/10</span>
+  </div>
+</header>
+
+<div class="main">
+  <div class="sidebar tab-active" id="panel-itinerary">
+    <div class="sidebar-header">行程一覽 — 點擊日期可飛往地圖</div>
+    <div id="itinerary"></div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<nav class="tab-bar">
+  <button class="tab-btn active" id="tab-itinerary" onclick="switchTab('itinerary')">
+    <span class="tab-icon">📋</span>行程
+  </button>
+  <button class="tab-btn" id="tab-map" onclick="switchTab('map')">
+    <span class="tab-icon">🗺️</span>地圖
+  </button>
+</nav>
+
+<script>
+/* ── Trip dates ──────────────────────────────────────────── */
+// Day 1 = Jan 29 2027 (departure), Day 13 = Feb 10 2027 (return to Hong Kong)
+const TRIP_START = new Date(2027, 0, 29); // month is 0-indexed
+const TRIP_END   = new Date(2027, 1, 11);  // day after departure
+
+function dayIndex(d) {
+  // returns 0-based index into itinerary[] for a given Date, or -1
+  const ms = d - TRIP_START;
+  const idx = Math.floor(ms / 86400000);
+  return (idx >= 0 && idx < 13) ? idx : -1;
+}
+
+function updateTripStatus() {
+  const now   = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const badge = document.getElementById("status-badge");
+
+  if (today < TRIP_START) {
+    const days = Math.round((TRIP_START - today) / 86400000);
+    badge.textContent = `距出發還有 ${days} 日`;
+    badge.className = "status-badge countdown";
+    badge.style.display = "";
+  } else if (today < TRIP_END) {
+    const dayNum = Math.floor((today - TRIP_START) / 86400000) + 1;
+    badge.textContent = `旅程第 ${dayNum} 日`;
+    badge.className = "status-badge ongoing";
+    badge.style.display = "";
+  }
+}
+
+updateTripStatus();
+
+/* ── Itinerary data ──────────────────────────────────────── */
+const itinerary = [
+  {
+    "date": "1月29日",
+    "dow": "星期五",
+    "day": 1,
+    "hotel": "出發日",
+    "location": "三藩市 → 香港",
+    "lat": null,
+    "lng": null,
+    "price": null,
+    "url": null,
+    "type": "transit",
+    "restaurants": [],
+    "recs": [],
+    "train": "✈️ CX873　三藩市 22:55 出發 → 香港（1月31日 06:20 到）"
+  },
+  {
+    "date": "1月30日",
+    "dow": "星期六",
+    "day": 2,
+    "hotel": "飛行中",
+    "location": "香港轉機",
+    "lat": null,
+    "lng": null,
+    "price": null,
+    "url": null,
+    "type": "transit",
+    "restaurants": [],
+    "recs": [],
+    "train": "✈️ 喺飛機上面，1月31日朝早到香港轉機"
+  },
+  {
+    "date": "1月31日",
+    "dow": "星期日",
+    "day": 3,
+    "hotel": "ダイワロイネットホテル西新宿PREMIER",
+    "location": "東京・西新宿",
+    "lat": 35.694312,
+    "lng": 139.689493,
+    "price": "$154／晚",
+    "url": "https://www.daiwaroynet.jp/nishi-shinjuku/",
+    "type": "tokyo",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🌳",
+        "name": "新宿中央公園",
+        "sub": "必去 · 酒店旁邊",
+        "desc": "酒店行過去大約5分鐘，冬天空氣清爽，朝早散步一流，順便睇吓東京都廳啲高樓。"
+      },
+      {
+        "emoji": "🏙️",
+        "name": "東京都庁展望室",
+        "sub": "免費展望台",
+        "desc": "行過去大約10分鐘，天氣好嗰陣可以望到富士山。開放時間出發前記得再確認。"
+      },
+      {
+        "emoji": "⛩️",
+        "name": "明治神宮",
+        "sub": "原宿",
+        "desc": "搭車大約15分鐘，樹林入面好清靜，冬天去特別舒服，順路可以行埋原宿。"
+      },
+      {
+        "emoji": "🌸",
+        "name": "新宿御苑",
+        "sub": "大草地公園",
+        "desc": "搭車大約15分鐘，園入面好闊落。留意星期一通常休園，去之前查吓。"
+      },
+      {
+        "emoji": "🏮",
+        "name": "思い出横丁",
+        "sub": "新宿西口",
+        "desc": "搭車或者行過去大約20分鐘，窄窄哋嘅橫丁好有舊東京味道，夜晚氣氛最好。"
+      }
+    ],
+    "train": "✈️ CX526　香港 08:15 → 成田 13:10 到，之後入東京 check-in（14:00 後）"
+  },
+  {
+    "date": "2月1日",
+    "dow": "星期一",
+    "day": 4,
+    "hotel": "未訂酒店",
+    "location": "待定",
+    "lat": null,
+    "lng": null,
+    "price": null,
+    "url": null,
+    "type": "transit",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🛍️",
+        "name": "竹下通り",
+        "sub": "原宿",
+        "desc": "搭車大約20分鐘，後生仔女最愛嘅購物街，順路去埋明治神宮就啱啱好。"
+      },
+      {
+        "emoji": "🌲",
+        "name": "代々木公園",
+        "sub": "原宿旁邊",
+        "desc": "搭車大約20分鐘，冬天草地金黃色，週末好多街頭表演，好啱慢慢行。"
+      },
+      {
+        "emoji": "🚦",
+        "name": "渋谷スクランブル交差点",
+        "sub": "澀谷",
+        "desc": "搭車大約25分鐘，東京最出名嘅十字路口，一定要親身行一次，夜晚燈光最靚。"
+      },
+      {
+        "emoji": "🐕",
+        "name": "忠犬ハチ公像",
+        "sub": "澀谷站前",
+        "desc": "同澀谷十字路口一齊去，影張相留念，行過去只係1分鐘。"
+      },
+      {
+        "emoji": "🌳",
+        "name": "新宿中央公園",
+        "sub": "酒店旁邊",
+        "desc": "唔想去遠嘅話，酒店隔籬散吓步都好舒服，行過去大約5分鐘。"
+      }
+    ],
+    "train": "🏨 呢晚酒店未訂，訂咗之後再更新"
+  },
+  {
+    "date": "2月2日",
+    "dow": "星期二",
+    "day": 5,
+    "hotel": "休暇村妙高",
+    "location": "新潟・妙高市関山",
+    "lat": 36.912477,
+    "lng": 138.170188,
+    "price": "$217／晚",
+    "url": "https://hotel.qkamura.or.jp/en/myoko/",
+    "type": "onsen",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🎿",
+        "name": "休暇村妙高ルンルンスキー場",
+        "sub": "必去 · 酒店門口",
+        "desc": "就喺酒店出面，滑完雪直接返房浸溫泉，唔使搭車，輕輕鬆鬆玩半日都得。"
+      },
+      {
+        "emoji": "♨️",
+        "name": "休暇村妙高 温泉",
+        "sub": "酒店入面",
+        "desc": "滑完雪浸吓天然溫泉，望住妙高山雪景，成個人即刻鬆晒。"
+      },
+      {
+        "emoji": "🎿",
+        "name": "関温泉スキー場",
+        "sub": "粉雪出名",
+        "desc": "揸車大約10分鐘，雪質鬆軟出名，鍾意粉雪嘅一定要試吓。"
+      },
+      {
+        "emoji": "🏔️",
+        "name": "いもり池",
+        "sub": "妙高高原",
+        "desc": "揸車大約20分鐘，冬天成個湖面都係雪，影相好靚，天氣好仲望到妙高山。"
+      }
+    ],
+    "train": "🚄 前往妙高，15:00 後 check-in"
+  },
+  {
+    "date": "2月3日",
+    "dow": "星期三",
+    "day": 6,
+    "hotel": "休暇村妙高",
+    "location": "新潟・妙高市関山",
+    "lat": 36.912477,
+    "lng": 138.170188,
+    "price": "$217／晚",
+    "url": "https://hotel.qkamura.or.jp/en/myoko/",
+    "type": "onsen",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🎿",
+        "name": "赤倉温泉スキー場",
+        "sub": "妙高最出名",
+        "desc": "揸車大約25分鐘，雪道選擇多，初學同高手都啱玩，係妙高一帶最熱鬧嘅滑雪場。"
+      },
+      {
+        "emoji": "♨️",
+        "name": "赤倉温泉",
+        "sub": "溫泉街",
+        "desc": "滑完雪順路浸溫泉，成條溫泉街好有氣氛，揸車大約25分鐘。"
+      },
+      {
+        "emoji": "🎿",
+        "name": "妙高杉ノ原スキー場",
+        "sub": "長雪道",
+        "desc": "揸車大約30分鐘，雪道又長又闊，滑落嚟好爽，鍾意長距離滑行嘅啱晒。"
+      },
+      {
+        "emoji": "🎿",
+        "name": "休暇村妙高ルンルンスキー場",
+        "sub": "酒店門口",
+        "desc": "唔想去遠就喺門口滑，滑完直接浸溫泉，行都唔使行。"
+      }
+    ]
+  },
+  {
+    "date": "2月4日",
+    "dow": "星期四",
+    "day": 7,
+    "hotel": "休暇村妙高",
+    "location": "新潟・妙高市関山",
+    "lat": 36.912477,
+    "lng": 138.170188,
+    "price": "$217／晚",
+    "url": "https://hotel.qkamura.or.jp/en/myoko/",
+    "type": "onsen",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🎿",
+        "name": "池の平温泉アルペンブリックスキー場",
+        "sub": "家庭友善",
+        "desc": "揸車大約25分鐘，雪道平緩好啱慢慢滑，景色開揚。"
+      },
+      {
+        "emoji": "♨️",
+        "name": "燕温泉",
+        "sub": "秘湯",
+        "desc": "揸車大約20分鐘，雪山入面嘅秘湯，冬天去要留意路面情況，慢慢揸。"
+      },
+      {
+        "emoji": "🎿",
+        "name": "関温泉スキー場",
+        "sub": "粉雪",
+        "desc": "揸車大約10分鐘，近近哋又好雪，落雪嗰日去就最正。"
+      },
+      {
+        "emoji": "🏔️",
+        "name": "いもり池",
+        "sub": "雪景",
+        "desc": "揸車大約20分鐘，朝早去影雪景最靚，記得著夠暖。"
+      }
+    ]
+  },
+  {
+    "date": "2月5日",
+    "dow": "星期五",
+    "day": 8,
+    "hotel": "未訂酒店",
+    "location": "待定",
+    "lat": null,
+    "lng": null,
+    "price": null,
+    "url": null,
+    "type": "transit",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🎿",
+        "name": "休暇村妙高ルンルンスキー場",
+        "sub": "必去 · 酒店門口",
+        "desc": "就喺酒店出面，滑完雪直接返房浸溫泉，唔使搭車，輕輕鬆鬆玩半日都得。"
+      },
+      {
+        "emoji": "♨️",
+        "name": "休暇村妙高 温泉",
+        "sub": "酒店入面",
+        "desc": "滑完雪浸吓天然溫泉，望住妙高山雪景，成個人即刻鬆晒。"
+      },
+      {
+        "emoji": "🎿",
+        "name": "関温泉スキー場",
+        "sub": "粉雪出名",
+        "desc": "揸車大約10分鐘，雪質鬆軟出名，鍾意粉雪嘅一定要試吓。"
+      },
+      {
+        "emoji": "🏔️",
+        "name": "いもり池",
+        "sub": "妙高高原",
+        "desc": "揸車大約20分鐘，冬天成個湖面都係雪，影相好靚，天氣好仲望到妙高山。"
+      }
+    ],
+    "train": "🏨 休暇村妙高 10:00 check-out，呢晚酒店未訂"
+  },
+  {
+    "date": "2月6日",
+    "dow": "星期六",
+    "day": 9,
+    "hotel": "未訂酒店",
+    "location": "待定",
+    "lat": null,
+    "lng": null,
+    "price": null,
+    "url": null,
+    "type": "transit",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🎿",
+        "name": "赤倉温泉スキー場",
+        "sub": "妙高最出名",
+        "desc": "揸車大約25分鐘，雪道選擇多，初學同高手都啱玩，係妙高一帶最熱鬧嘅滑雪場。"
+      },
+      {
+        "emoji": "♨️",
+        "name": "赤倉温泉",
+        "sub": "溫泉街",
+        "desc": "滑完雪順路浸溫泉，成條溫泉街好有氣氛，揸車大約25分鐘。"
+      },
+      {
+        "emoji": "🎿",
+        "name": "妙高杉ノ原スキー場",
+        "sub": "長雪道",
+        "desc": "揸車大約30分鐘，雪道又長又闊，滑落嚟好爽，鍾意長距離滑行嘅啱晒。"
+      },
+      {
+        "emoji": "🎿",
+        "name": "休暇村妙高ルンルンスキー場",
+        "sub": "酒店門口",
+        "desc": "唔想去遠就喺門口滑，滑完直接浸溫泉，行都唔使行。"
+      }
+    ],
+    "train": "🏨 呢晚酒店未訂，訂咗之後再更新"
+  },
+  {
+    "date": "2月7日",
+    "dow": "星期日",
+    "day": 10,
+    "hotel": "ダイワロイネットホテル西新宿PREMIER",
+    "location": "東京・西新宿",
+    "lat": 35.694312,
+    "lng": 139.689493,
+    "price": "$164／晚",
+    "url": "https://www.daiwaroynet.jp/nishi-shinjuku/",
+    "type": "tokyo",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "⛩️",
+        "name": "明治神宮",
+        "sub": "必去 · 原宿",
+        "desc": "搭車大約15分鐘，朝早去人少啲，成個森林靜到好似唔喺東京咁。"
+      },
+      {
+        "emoji": "🌸",
+        "name": "新宿御苑",
+        "sub": "大草地公園",
+        "desc": "搭車大約15分鐘，冬天梅花開始開。留意星期一通常休園。"
+      },
+      {
+        "emoji": "🏙️",
+        "name": "東京都庁展望室",
+        "sub": "免費展望台",
+        "desc": "行過去大約10分鐘，黃昏上去睇日落同夜景都好靚，開放時間出發前再確認。"
+      },
+      {
+        "emoji": "🏮",
+        "name": "ゴールデン街",
+        "sub": "新宿三丁目",
+        "desc": "搭車大約15分鐘，一排排細細間嘅酒吧好有特色，夜晚先最有氣氛。"
+      },
+      {
+        "emoji": "🌳",
+        "name": "新宿中央公園",
+        "sub": "酒店旁邊",
+        "desc": "酒店行過去大約5分鐘，食完飯散步消化吓都唔錯。"
+      }
+    ],
+    "train": "🚄 返東京，14:00 後 check-in"
+  },
+  {
+    "date": "2月8日",
+    "dow": "星期一",
+    "day": 11,
+    "hotel": "ダイワロイネットホテル西新宿PREMIER",
+    "location": "東京・西新宿",
+    "lat": 35.694312,
+    "lng": 139.689493,
+    "price": "$164／晚",
+    "url": "https://www.daiwaroynet.jp/nishi-shinjuku/",
+    "type": "tokyo",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🛍️",
+        "name": "竹下通り",
+        "sub": "原宿",
+        "desc": "搭車大約20分鐘，後生仔女最愛嘅購物街，順路去埋明治神宮就啱啱好。"
+      },
+      {
+        "emoji": "🌲",
+        "name": "代々木公園",
+        "sub": "原宿旁邊",
+        "desc": "搭車大約20分鐘，冬天草地金黃色，週末好多街頭表演，好啱慢慢行。"
+      },
+      {
+        "emoji": "🚦",
+        "name": "渋谷スクランブル交差点",
+        "sub": "澀谷",
+        "desc": "搭車大約25分鐘，東京最出名嘅十字路口，一定要親身行一次，夜晚燈光最靚。"
+      },
+      {
+        "emoji": "🐕",
+        "name": "忠犬ハチ公像",
+        "sub": "澀谷站前",
+        "desc": "同澀谷十字路口一齊去，影張相留念，行過去只係1分鐘。"
+      },
+      {
+        "emoji": "🌳",
+        "name": "新宿中央公園",
+        "sub": "酒店旁邊",
+        "desc": "唔想去遠嘅話，酒店隔籬散吓步都好舒服，行過去大約5分鐘。"
+      }
+    ]
+  },
+  {
+    "date": "2月9日",
+    "dow": "星期二",
+    "day": 12,
+    "hotel": "ダイワロイネットホテル西新宿PREMIER",
+    "location": "東京・西新宿",
+    "lat": 35.694312,
+    "lng": 139.689493,
+    "price": "$164／晚",
+    "url": "https://www.daiwaroynet.jp/nishi-shinjuku/",
+    "type": "tokyo",
+    "restaurants": [],
+    "recs": [
+      {
+        "emoji": "🌳",
+        "name": "新宿中央公園",
+        "sub": "必去 · 酒店旁邊",
+        "desc": "酒店行過去大約5分鐘，冬天空氣清爽，朝早散步一流，順便睇吓東京都廳啲高樓。"
+      },
+      {
+        "emoji": "🏙️",
+        "name": "東京都庁展望室",
+        "sub": "免費展望台",
+        "desc": "行過去大約10分鐘，天氣好嗰陣可以望到富士山。開放時間出發前記得再確認。"
+      },
+      {
+        "emoji": "⛩️",
+        "name": "明治神宮",
+        "sub": "原宿",
+        "desc": "搭車大約15分鐘，樹林入面好清靜，冬天去特別舒服，順路可以行埋原宿。"
+      },
+      {
+        "emoji": "🌸",
+        "name": "新宿御苑",
+        "sub": "大草地公園",
+        "desc": "搭車大約15分鐘，園入面好闊落。留意星期一通常休園，去之前查吓。"
+      },
+      {
+        "emoji": "🏮",
+        "name": "思い出横丁",
+        "sub": "新宿西口",
+        "desc": "搭車或者行過去大約20分鐘，窄窄哋嘅橫丁好有舊東京味道，夜晚氣氛最好。"
+      }
+    ]
+  },
+  {
+    "date": "2月10日",
+    "dow": "星期三",
+    "day": 13,
+    "hotel": "回程日",
+    "location": "東京 → 香港",
+    "lat": null,
+    "lng": null,
+    "price": null,
+    "url": null,
+    "type": "transit",
+    "restaurants": [],
+    "recs": [],
+    "train": "✈️ CX549　羽田 16:00 → 香港 20:15 到（酒店 11:00 check-out）"
+  }
+];
+
+/* ── Determine today's day index ──────────────────────────── */
+const todayDate = new Date();
+const todayLocal = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
+const todayIdx   = dayIndex(todayLocal);
+
+/* ── Map ─────────────────────────────────────────────────── */
+const typeColors = {
+  tokyo:   "#6b21a8",
+  onsen:   "#b45309",
+  city:    "#1a1a2e",
+  resort:  "#065f46",
+  transit: "#9ca3af"
+};
+
+const typeLabels = {
+  tokyo:  "東京",
+  onsen:  "溫泉・旅館",
+  city:   "城市酒店",
+  resort: "度假村"
+};
+
+const map = L.map("map", { center: [36.3, 139.0], zoom: 8 });
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: 18
+}).addTo(map);
+
+const routeCoords = itinerary.filter(d => d.lat && d.lng).map(d => [d.lat, d.lng]);
+L.polyline(routeCoords, { color: "#e8364a", weight: 2, opacity: 0.45, dashArray: "5, 8" }).addTo(map);
+
+const markers = [];
+const popups  = [];
+
+itinerary.forEach((item, i) => {
+  if (!item.lat || !item.lng) { markers.push(null); popups.push(null); return; }
+
+  const color = typeColors[item.type] || "#1a1a2e";
+  const isToday = (i === todayIdx);
+  const icon = L.divIcon({
+    className: "",
+    html: `<div style="
+      background:${isToday ? '#e8364a' : color};
+      color:#fff;border-radius:50%;
+      width:${isToday ? 34 : 28}px;height:${isToday ? 34 : 28}px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:${isToday ? 12 : 11}px;font-weight:700;
+      border:${isToday ? '3px' : '2px'} solid #fff;
+      box-shadow:0 2px 8px rgba(0,0,0,0.35);cursor:pointer;
+    ">${item.day}</div>`,
+    iconSize: [isToday ? 34 : 28, isToday ? 34 : 28],
+    iconAnchor: [isToday ? 17 : 14, isToday ? 17 : 14]
+  });
+
+  const popup = L.popup({ maxWidth: 300 }).setContent(buildPopup(item));
+  const marker = L.marker([item.lat, item.lng], { icon }).addTo(map);
+  marker.bindPopup(popup);
+  marker.on("click", () => selectDay(i, false));
+  markers.push(marker);
+  popups.push(popup);
+});
+
+const legendCtrl = L.control({ position: "bottomright" });
+legendCtrl.onAdd = () => {
+  const div = L.DomUtil.create("div", "legend");
+  div.innerHTML = Object.entries(typeLabels).map(([k, v]) =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${typeColors[k]}"></div><span>${v}</span></div>`
+  ).join("");
+  return div;
+};
+legendCtrl.addTo(map);
+
+function buildPopup(item) {
+  const restaurantsHtml = item.restaurants.length > 0
+    ? `<div class="popup-section-title">已預約餐廳</div>
+       ${item.restaurants.map(r => `
+         <div class="popup-restaurant">
+           <div class="popup-restaurant-emoji">${r.emoji}</div>
+           <div>
+             <div class="popup-restaurant-name">${r.name}</div>
+             <div class="popup-restaurant-sub">${r.sub}</div>
+             <div class="popup-restaurant-time">🕖 ${r.time}</div>
+           </div>
+         </div>`).join("")}`
+    : "";
+
+  const recsHtml = item.recs.length > 0
+    ? `<div class="popup-section-title">附近推薦景點</div>
+       ${item.recs.map(r => `
+         <div class="popup-rec">
+           <div class="popup-rec-emoji">${r.emoji}</div>
+           <div>
+             <div class="popup-rec-name">${r.name}</div>
+             ${r.sub ? `<div class="popup-rec-sub">${r.sub}</div>` : ""}
+             <div class="popup-rec-desc">${r.desc}</div>
+           </div>
+         </div>`).join("")}`
+    : "";
+
+  return `<div>
+    <div class="popup-day">第${item.day}日 · ${item.date}（${item.dow}）</div>
+    <div class="popup-hotel-name">${item.hotel}</div>
+    ${item.location ? `<div class="popup-location">📍 ${item.location}</div>` : ""}
+    ${item.price ? `<div class="popup-price">${item.price}</div>` : ""}
+    ${item.url ? `<a class="popup-link" href="${item.url}" target="_blank">查看酒店 →</a>` : ""}
+    ${restaurantsHtml}
+    ${recsHtml}
+  </div>`;
+}
+
+/* ── Build sidebar ────────────────────────────────────────── */
+const container = document.getElementById("itinerary");
+const cards = [];
+
+itinerary.forEach((item, i) => {
+  const card = document.createElement("div");
+  const isPast   = (todayIdx >= 0 && i < todayIdx);
+  const isToday  = (i === todayIdx);
+  card.className = "day-card" + (isPast ? " past" : "");
+
+  const todayBadge = isToday ? `<span class="today-badge">今日</span>` : "";
+
+  const restaurantsHtml = item.restaurants.map(r => `
+    <div class="restaurant-item">
+      <div class="restaurant-emoji">${r.emoji}</div>
+      <div class="restaurant-info">
+        <div class="restaurant-name">${r.name}</div>
+        <div class="restaurant-sub">${r.sub}</div>
+        <div class="restaurant-time">🕖 ${r.time}</div>
+        ${r.url ? `<a class="restaurant-link" href="${r.url}" target="_blank" onclick="event.stopPropagation()">🔗 餐廳網站</a>` : ""}
+      </div>
+    </div>`).join("");
+
+  const recItems = item.recs.map(r =>
+    `<div class="rec-item">
+      <div class="rec-emoji">${r.emoji}</div>
+      <div>
+        <div class="rec-name">${r.name}</div>
+        ${r.sub ? `<div class="rec-sub">${r.sub}</div>` : ""}
+        <div class="rec-desc">${r.desc}</div>
+      </div>
+    </div>`
+  ).join("");
+
+  const recsSection = item.recs.length > 0
+    ? `<div class="recs-toggle" data-index="${i}">
+        <span class="recs-arrow">▶</span> 附近推薦（${item.recs.length}個）
+      </div>
+      <div class="recs-list" id="recs-${i}">${recItems}</div>`
+    : "";
+
+  card.innerHTML = `
+    <div class="day-card-inner">
+      <div class="day-header">
+        <div class="day-num">${item.day}</div>
+        <div>
+          <div class="day-date-row">
+            <span class="day-date">${item.date}</span>
+            <span class="day-dow">${item.dow}</span>
+            ${todayBadge}
+          </div>
+        </div>
+      </div>
+      <div class="hotel-name">${item.hotel}</div>
+      <div class="hotel-meta">
+        ${item.location ? `<span>📍 ${item.location}</span>` : ""}
+        ${item.price ? `<span class="hotel-price">${item.price}</span>` : ""}
+      </div>
+      ${item.url ? `<a class="hotel-link" href="${item.url}" target="_blank" onclick="event.stopPropagation()">🔗 查看酒店</a>` : ""}
+      ${item.train ? `<div class="car-info">${item.train}</div>` : ""}
+      ${restaurantsHtml}
+    </div>
+    ${recsSection}
+  `;
+
+  card.addEventListener("click", () => selectDay(i));
+  container.appendChild(card);
+  cards.push(card);
+});
+
+/* ── Scroll-reveal via IntersectionObserver ───────────────── */
+const revealObserver = new IntersectionObserver(
+  (entries) => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visible"); revealObserver.unobserve(e.target); } }),
+  { threshold: 0.05 }
+);
+cards.forEach(c => revealObserver.observe(c));
+
+/* ── Rec toggles ─────────────────────────────────────────── */
+document.addEventListener("click", e => {
+  const btn = e.target.closest(".recs-toggle");
+  if (!btn) return;
+  e.stopPropagation();
+  const idx  = btn.dataset.index;
+  const list = document.getElementById(`recs-${idx}`);
+  const arrow = btn.querySelector(".recs-arrow");
+  const open = list.classList.toggle("open");
+  arrow.textContent = open ? "▼" : "▶";
+});
+
+/* ── Tab switching with View Transitions API ──────────────── */
+function switchTab(tab) {
+  if (window.innerWidth >= 768) return;
+
+  const sidebar = document.getElementById("panel-itinerary");
+  const mapEl   = document.getElementById("map");
+  const btnI    = document.getElementById("tab-itinerary");
+  const btnM    = document.getElementById("tab-map");
+
+  const doSwitch = () => {
+    if (tab === "map") {
+      sidebar.classList.remove("tab-active");
+      mapEl.classList.add("tab-active");
+      btnM.classList.add("active");
+      btnI.classList.remove("active");
+      map.invalidateSize();
+    } else {
+      mapEl.classList.remove("tab-active");
+      sidebar.classList.add("tab-active");
+      btnI.classList.add("active");
+      btnM.classList.remove("active");
+    }
+  };
+
+  if (document.startViewTransition) {
+    document.documentElement.dataset.vt = tab === "map" ? "to-map" : "to-itinerary";
+    document.startViewTransition(() => {
+      doSwitch();
+    }).finished.then(() => {
+      delete document.documentElement.dataset.vt;
+    });
+  } else {
+    doSwitch();
+  }
+}
+
+/* ── Swipe gesture (mobile) ──────────────────────────────── */
+let swipeStartX = null;
+
+document.addEventListener("touchstart", e => {
+  swipeStartX = e.touches[0].clientX;
+}, { passive: true });
+
+document.addEventListener("touchend", e => {
+  if (swipeStartX === null || window.innerWidth >= 768) return;
+  const dx = e.changedTouches[0].clientX - swipeStartX;
+  swipeStartX = null;
+  if (Math.abs(dx) < 60) return; // too short
+  const mapActive = document.getElementById("map").classList.contains("tab-active");
+  if (dx < 0 && !mapActive) switchTab("map");       // swipe left → map
+  if (dx > 0 && mapActive)  switchTab("itinerary"); // swipe right → itinerary
+}, { passive: true });
+
+/* ── Select day ──────────────────────────────────────────── */
+function selectDay(i, panMap = true) {
+  cards.forEach(c => c.classList.remove("active"));
+  cards[i].classList.add("active");
+  cards[i].scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+  const item     = itinerary[i];
+  const isMobile = window.innerWidth < 768;
+
+  if (!item.lat || !item.lng) return;
+
+  if (isMobile && panMap) {
+    switchTab("map");
+    setTimeout(() => {
+      map.flyTo([item.lat, item.lng], 12, { duration: 1 });
+      markers.forEach(m => { if (m) m.closePopup(); });
+      if (markers[i]) setTimeout(() => markers[i].openPopup(), 900);
+    }, 280); // after transition completes
+  } else if (panMap) {
+    map.flyTo([item.lat, item.lng], 11, { duration: 1 });
+    markers.forEach(m => { if (m) m.closePopup(); });
+    if (markers[i]) setTimeout(() => markers[i].openPopup(), 900);
+  } else {
+    markers.forEach(m => { if (m) m.closePopup(); });
+    if (markers[i]) setTimeout(() => markers[i].openPopup(), 0);
+  }
+}
+
+/* ── Default selection ───────────────────────────────────── */
+// Jump to today if during trip, otherwise first located stop
+const defaultIdx = todayIdx >= 0 ? todayIdx : itinerary.findIndex(d => d.lat && d.lng);
+if (defaultIdx >= 0) selectDay(defaultIdx);
+</script>
+</body>
+</html>
